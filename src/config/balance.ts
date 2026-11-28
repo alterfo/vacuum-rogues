@@ -165,6 +165,7 @@ export const GameConfig = {
   ALLOWED_ORIGINS: [
     "vacuum-rogues.com",
     "alterfo.github.io",
+    "alterfo.ru",
     "localhost",
     "127.0.0.1",
   ] as string[],
