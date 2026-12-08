@@ -16,6 +16,7 @@ import { scaledFont } from "@/utils/fontScale";
 import { GAME_BALANCE } from "@/config/balance";
 import { logger } from "@/utils/logger";
 import { t } from "@/i18n/i18n";
+import { isAudioMuted, setAudioMuted } from "@/systems/settings/gameSettings";
 import type { FlightModule } from "./FlightModule";
 import { starMapButtonRect } from "./starMapButton";
 
@@ -42,6 +43,8 @@ export class FlightHud implements FlightModule {
 
   private speedButton: UiButton | null = null;
   private speedIndex = 0;
+  private muteButton: UiButton | null = null;
+  private muted = false;
 
   private menuButtonText: Text | null = null;
   private systemMenuPanel: Container | null = null;
@@ -94,6 +97,7 @@ export class FlightHud implements FlightModule {
 
   initialize(): void {
     this.createUI();
+    this.restoreMutedState();
     if (this.gameEngine) {
       this.gameEngine.questExpiryCallback = (msg) =>
         this.showMessage(msg, 0xff4444);
@@ -119,6 +123,7 @@ export class FlightHud implements FlightModule {
     this.cancelButton = null;
     this.speedButton = null;
     this.speedIndex = 0;
+    this.muteButton = null;
     this.closeSystemMenu();
     if (this.helpOverlay) {
       this.helpOverlay.destroy({ children: true });
@@ -164,6 +169,10 @@ export class FlightHud implements FlightModule {
     if (this.speedButton) {
       this.speedButton.container.destroy({ children: true });
       this.speedButton = null;
+    }
+    if (this.muteButton) {
+      this.muteButton.container.destroy({ children: true });
+      this.muteButton = null;
     }
     this.miniLogEntries = [];
     if (this.miniLogContainer) {
@@ -214,6 +223,11 @@ export class FlightHud implements FlightModule {
     if (this.speedButton) {
       this.speedButton.x = w - 20 - 52;
       this.speedButton.y = h - 248;
+    }
+
+    if (this.muteButton) {
+      this.muteButton.x = w - 20 - 52;
+      this.muteButton.y = h - 248 - 28 - 6;
     }
 
     if (this.miniLogContainer) {
@@ -653,7 +667,54 @@ export class FlightHud implements FlightModule {
     this.uiLayer.addChild(speedBtn.container);
     this.speedButton = speedBtn;
 
+    const MUTE_BTN_W = 52;
+    const MUTE_BTN_H = 28;
+    const muteBtn = new UiButton(
+      "♪",
+      "ON",
+      "neutral",
+      (event) => {
+        event.stopPropagation();
+        this.toggleMute();
+      },
+      MUTE_BTN_W,
+      MUTE_BTN_H,
+    );
+    muteBtn.x = this.renderer.app.screen.width - 20 - MUTE_BTN_W;
+    muteBtn.y =
+      this.renderer.app.screen.height - 220 - SPEED_BTN_H - MUTE_BTN_H - 6;
+    muteBtn.container.visible = true;
+    this.uiLayer.addChild(muteBtn.container);
+    this.muteButton = muteBtn;
+
     this.restoreGameSpeed();
+  }
+
+  private restoreMutedState(): void {
+    this.muted = isAudioMuted();
+    this.gameEngine?.audio?.setMuted?.(this.muted);
+    this.updateMuteButton();
+  }
+
+  toggleMute(): void {
+    this.muted = !this.muted;
+    this.gameEngine?.audio?.setMuted?.(this.muted);
+    setAudioMuted(this.muted);
+    this.updateMuteButton();
+    this.showMessage(
+      this.muted ? t("audio.muted") : t("audio.unmuted"),
+      0x99a8ba,
+    );
+  }
+
+  isMuted(): boolean {
+    return this.muted;
+  }
+
+  private updateMuteButton(): void {
+    if (!this.muteButton) return;
+    this.muteButton.setLabel(this.muted ? "OFF" : "ON");
+    this.muteButton.setAccentColor(this.muted ? 0xff4444 : 0x00ffee);
   }
 
   toggleSystemMenu(): void {

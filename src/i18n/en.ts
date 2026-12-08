@@ -170,6 +170,8 @@ export const en: Dict = {
   "race.stat.shields": "Shields: {value}",
   "race.stat.speed": "Speed: {value}",
   "race.stat.evasion": "Evasion: {value}",
+  "audio.muted": "Sound off",
+  "audio.unmuted": "Sound on",
 
   "trade.title": "MARKET — {planet}",
   "trade.colResource": "Resource",

@@ -171,6 +171,8 @@ export const ru: Dict = {
   "race.stat.shields": "Щиты: {value}",
   "race.stat.speed": "Скорость: {value}",
   "race.stat.evasion": "Уворот: {value}",
+  "audio.muted": "Звук выключен",
+  "audio.unmuted": "Звук включён",
 
   "trade.title": "МАРКЕТ — {planet}",
   "trade.colResource": "Ресурс",

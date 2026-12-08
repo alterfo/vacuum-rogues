@@ -102,3 +102,28 @@ export function setAutoCombatEnabled(
 ): void {
   setFeatureEnabled("autoCombat", on, store);
 }
+
+export const MUTED_KEY = "audioMuted";
+
+export function isAudioMuted(
+  store: SettingsStore | undefined = liveStore(),
+): boolean {
+  if (!store) return false;
+  try {
+    return store.getItem(MUTED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function setAudioMuted(
+  on: boolean,
+  store: SettingsStore | undefined = liveStore(),
+): void {
+  if (!store) return;
+  try {
+    store.setItem(MUTED_KEY, on ? "true" : "false");
+  } catch {
+    // Best-effort.
+  }
+}
