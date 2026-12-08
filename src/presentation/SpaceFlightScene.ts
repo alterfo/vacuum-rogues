@@ -521,6 +521,7 @@ export class SpaceFlightScene extends GameScene {
             }
           : null,
       () => this.getAtmosphereState(),
+      () => this.gameEngine?.audio.getLevels() ?? null,
     );
     this.background.initialize();
 

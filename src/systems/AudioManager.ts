@@ -1,4 +1,5 @@
 import { logger } from "@/utils/logger";
+import { SILENT_LEVELS, type AudioLevels } from "./audio/levels";
 
 export type TrackKey =
   | "explore_calm"
@@ -43,6 +44,11 @@ export class AudioManager {
   private muted = false;
   private musicVolume = 0.7;
   private sfxVolume = 1.0;
+
+  private analyser: AnalyserNode | null = null;
+  private freqBins: Uint8Array<ArrayBuffer> | null = null;
+  private levels: AudioLevels = { ...SILENT_LEVELS };
+  private levelsAt = 0;
 
   private getContext(): AudioContext | null {
     if (this.ctx) return this.ctx;
@@ -116,7 +122,12 @@ export class AudioManager {
       this.musicVolume,
       ctx.currentTime + FADE_DURATION_MS / 1000,
     );
-    gainNode.connect(ctx.destination);
+    const analyser = this.ensureAnalyser(ctx);
+    if (analyser) {
+      gainNode.connect(analyser);
+    } else {
+      gainNode.connect(ctx.destination);
+    }
 
     const source = ctx.createBufferSource();
     source.buffer = buffer;
@@ -169,6 +180,56 @@ export class AudioManager {
 
   getMusicVolume(): number {
     return this.musicVolume;
+  }
+
+  private ensureAnalyser(ctx: AudioContext): AnalyserNode | null {
+    if (this.analyser) return this.analyser;
+    try {
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.6;
+      analyser.connect(ctx.destination);
+      this.analyser = analyser;
+      this.freqBins = new Uint8Array(analyser.frequencyBinCount);
+      return analyser;
+    } catch {
+      logger.warn("AudioManager: analyser unavailable");
+      return null;
+    }
+  }
+
+  getLevels(): AudioLevels {
+    const analyser = this.analyser;
+    const bins = this.freqBins;
+    if (!analyser || !bins || !this.ctx || !this.currentGain || this.muted) {
+      return SILENT_LEVELS;
+    }
+    const now =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (now - this.levelsAt < 30) return this.levels;
+    this.levelsAt = now;
+
+    analyser.getByteFrequencyData(bins);
+    const binHz = this.ctx.sampleRate / 2 / bins.length;
+    const band = (fromHz: number, toHz: number): number => {
+      const start = Math.max(0, Math.floor(fromHz / binHz));
+      const end = Math.min(bins.length, Math.ceil(toHz / binHz));
+      if (end <= start) return 0;
+      let sum = 0;
+      for (let i = start; i < end; i++) sum += bins[i];
+      return sum / (end - start) / 255;
+    };
+
+    const bass = Math.min(1, band(20, 180) * 1.8);
+    const mid = Math.min(1, band(180, 2000) * 1.9);
+    const high = Math.min(1, band(2000, 9000) * 2.2);
+    this.levels = {
+      bass,
+      mid,
+      high,
+      level: Math.min(1, (bass * 0.45 + mid * 0.4 + high * 0.15) * 1.6),
+    };
+    return this.levels;
   }
 
   setMusicVolume(volume: number): void {

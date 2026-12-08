@@ -12,6 +12,7 @@ import {
   resolveNebulaPalette,
   type NebulaAtmosphereState,
 } from "./nebulaPalette";
+import { AudioReactiveSpace, type AudioLevels } from "./audioReactive";
 
 interface CometStreak {
   g: Graphics;
@@ -110,6 +111,8 @@ export class SpaceBackgroundLayer implements FlightModule {
   private atmosphereTint: Graphics | null = null;
   private atmosphereState: NebulaAtmosphereState = {};
   private readonly getAtmosphere?: () => NebulaAtmosphereState;
+  private readonly getAudioLevels?: () => AudioLevels | null;
+  private readonly audio = new AudioReactiveSpace();
 
   constructor(
     renderer: Renderer,
@@ -118,12 +121,14 @@ export class SpaceBackgroundLayer implements FlightModule {
     getCamera: () => BackgroundCamera,
     _getShipVelocity: () => BackgroundShipVelocity | null,
     getAtmosphere?: () => NebulaAtmosphereState,
+    getAudioLevels?: () => AudioLevels | null,
   ) {
     this.renderer = renderer;
     this.skyContainer = skyContainer;
     this.systemId = systemId;
     this.getCamera = getCamera;
     this.getAtmosphere = getAtmosphere;
+    this.getAudioLevels = getAudioLevels;
   }
 
   private get width(): number {
@@ -146,6 +151,7 @@ export class SpaceBackgroundLayer implements FlightModule {
   }
 
   update(_dt: number, bgElapsed: number): void {
+    this.audio.update(_dt, this.getAudioLevels?.() ?? null);
     this.updateAtmosphereTint();
     this.updateBgShips(_dt);
     this.updateDustParticles(_dt);
@@ -567,13 +573,14 @@ export class SpaceBackgroundLayer implements FlightModule {
   }
 
   private updateSwarms(bgElapsed: number): void {
+    const glow = this.audio.frame.swarmGlow;
     for (const s of this.swarmLayers) {
       s.container.x += s.driftX;
       s.container.y += s.driftY;
       s.container.rotation += s.rotSpeed;
       const pulse =
         1 + Math.sin(bgElapsed * s.pulseSpeed + s.phase) * s.pulseAmp;
-      s.container.alpha = Math.max(0, Math.min(1, s.baseAlpha * pulse));
+      s.container.alpha = Math.max(0, Math.min(1, s.baseAlpha * pulse * glow));
     }
   }
 
@@ -591,6 +598,13 @@ export class SpaceBackgroundLayer implements FlightModule {
   private updateNebulae(bgElapsed: number): void {
     this.positionNebulae();
 
+    const frame = this.audio.frame;
+    if (this.nebulaeContainer) {
+      this.nebulaeContainer.x += frame.swayX;
+      this.nebulaeContainer.y += frame.swayY;
+      this.nebulaeContainer.rotation = frame.rotation;
+    }
+
     const DRIFT_X = 0.006;
     const DRIFT_Y = 0.004;
     for (const n of this.nebulaLayers) {
@@ -598,16 +612,20 @@ export class SpaceBackgroundLayer implements FlightModule {
       n.container.y += n.driftY + DRIFT_Y;
       const pulse =
         1 + Math.sin(bgElapsed * n.pulseSpeed + n.phase) * n.pulseAmp;
-      n.container.alpha = Math.max(0, Math.min(1, n.baseAlpha * pulse));
+      n.container.alpha = Math.max(
+        0,
+        Math.min(1, n.baseAlpha * pulse * frame.brightness),
+      );
       const s = 1 + Math.sin(bgElapsed * n.pulseSpeed * 0.7 + n.phase) * 0.03;
       n.container.scale.set(s);
     }
   }
 
   private updateTwinkleStars(bgElapsed: number): void {
+    const twinkle = this.audio.frame.twinkle;
     for (const s of this.twinkleStars) {
       const t = 0.55 + 0.45 * Math.sin(bgElapsed * s.speed + s.phase);
-      s.graphics.alpha = s.baseAlpha * t;
+      s.graphics.alpha = Math.min(1, s.baseAlpha * t * twinkle);
     }
   }
 
@@ -649,6 +667,10 @@ export class SpaceBackgroundLayer implements FlightModule {
   ): void {
     const tint = this.atmosphereTint;
     if (!tint) return;
+    const alpha = Math.min(
+      0.28,
+      resolved.overlayAlpha * this.audio.frame.brightness,
+    );
     tint.clear();
     tint
       .rect(
@@ -657,7 +679,7 @@ export class SpaceBackgroundLayer implements FlightModule {
         this.width * 1.5,
         this.height * 1.5,
       )
-      .fill({ color: resolved.overlayColor, alpha: resolved.overlayAlpha });
+      .fill({ color: resolved.overlayColor, alpha });
   }
 
   private createDimmer(): void {
