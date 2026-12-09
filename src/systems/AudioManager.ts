@@ -88,7 +88,9 @@ export class AudioManager {
   }
 
   private resolveUrl(prefix: "mus" | "sfx", key: string): string {
-    return `/audio/${prefix}_${key}.ogg`;
+    const base = import.meta.env?.BASE_URL || "/";
+    const root = base.endsWith("/") ? base : `${base}/`;
+    return `${root}audio/${prefix}_${key}.ogg`;
   }
 
   async playTrack(key: TrackKey): Promise<void> {
